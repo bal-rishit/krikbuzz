@@ -14,6 +14,15 @@ const hub = createWebSocketHub(server);
 app.locals.hub = hub;
 let simulatorTimer;
 
+function publishBall(ball) {
+  hub.broadcastBall(ball);
+  void generateCommentary(ball).then(async (commentary) => {
+    const result = await Ball.updateOne({ _id: ball._id }, { $set: { commentary } });
+    if (result.matchedCount) hub.broadcastEvent(ball.matchId, { type: 'commentary', seq: ball.seq, commentary });
+  }).catch((error) => console.error('Could not save commentary:', error.message));
+}
+app.locals.publishBall = publishBall;
+
 async function start() {
   await connectDatabase(env.mongoUri);
   await Prediction.createCollection();
@@ -21,13 +30,7 @@ async function start() {
   const oldIndex = indexes.find((index) => index.name === 'userId_1_matchId_1_innings_1_over_1');
   if (oldIndex) await Prediction.collection.dropIndex(oldIndex.name);
   await Prediction.createIndexes();
-  simulatorTimer = await startDemoSimulator((ball) => {
-    hub.broadcastBall(ball);
-    void generateCommentary(ball).then(async (commentary) => {
-      const result = await Ball.updateOne({ _id: ball._id }, { $set: { commentary } });
-      if (result.matchedCount) hub.broadcastEvent(ball.matchId, { type: 'commentary', seq: ball.seq, commentary });
-    }).catch((error) => console.error('Could not save commentary:', error.message));
-  });
+  simulatorTimer = await startDemoSimulator(publishBall);
   server.listen(env.port, () => {
     console.log(`Krikbuzz API listening on port ${env.port}`);
   });

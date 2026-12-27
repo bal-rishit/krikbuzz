@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { authenticate, getChat, getLeaderboard, sendChat, submitPrediction } from './api.js';
+import { askMatch, authenticate, getChat, getLeaderboard, sendChat, submitPrediction } from './api.js';
 
 export default function Community({ match, balls, chatEvents }) {
   const [session, setSession] = useState(() => {
@@ -16,6 +16,9 @@ export default function Community({ match, balls, chatEvents }) {
   const [chatText, setChatText] = useState('');
   const [chatError, setChatError] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [asking, setAsking] = useState(false);
   const innings = match?.innings?.find((item) => item.number === match.currentInnings);
   const currentOver = Math.floor((innings?.legalBalls ?? 0) / 6);
   const started = balls.some((ball) => ball.seq >= (match?.startSeq ?? 1) && ball.innings === match?.currentInnings && ball.over === currentOver);
@@ -76,6 +79,14 @@ export default function Community({ match, balls, chatEvents }) {
     finally { setSendingChat(false); }
   }
 
+  async function handleQuestion(event) {
+    event.preventDefault();
+    setAsking(true); setAnswer('');
+    try { setAnswer((await askMatch('demo', question)).answer); }
+    catch (error) { setAnswer(error.message); }
+    finally { setAsking(false); }
+  }
+
   return <>
     <section className="panel" aria-labelledby="account-title">
       <h2 id="account-title">Your account</h2>
@@ -108,6 +119,15 @@ export default function Community({ match, balls, chatEvents }) {
       {chat.length ? <ol className="chat-feed" aria-label="Chat messages">{chat.map((entry) => <li key={entry.id}><strong>{entry.name}</strong> {entry.text}</li>)}</ol> : <p>No messages yet. Start the conversation.</p>}
       {session ? <form className="form-stack" onSubmit={handleChat}><label>Message<input value={chatText} onChange={(event) => setChatText(event.target.value)} maxLength="500" required /></label><button className="control" disabled={sendingChat || !chatText.trim()}>Send</button></form> : <p>Log in to join the chat.</p>}
       {chatError && <p role="alert">{chatError}</p>}
+    </section>
+    <section className="panel" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask the match</h2>
+      <p>Ask about the score, overs, wickets, run rate, target, last ball, or result.</p>
+      <form className="form-stack" onSubmit={handleQuestion}>
+        <label>Question<input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength="500" required /></label>
+        <button className="control" disabled={asking || !question.trim()}>{asking ? 'Checking…' : 'Ask'}</button>
+      </form>
+      {answer && <p role="status">{answer}</p>}
     </section>
   </>;
 }

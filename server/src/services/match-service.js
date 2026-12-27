@@ -120,8 +120,8 @@ export async function recordBall(matchId, input) {
     extraType,
     isWicket: input.isWicket ?? false,
     wicketType: input.wicketType ?? null,
-    batter: input.batter ?? `${teamAbbreviation(currentInnings.battingTeam)} batter`,
-    bowler: input.bowler ?? `${teamAbbreviation(currentInnings.bowlingTeam)} bowler`
+    batter: input.batter ?? `${teamAbbreviation(currentInnings.battingTeam)} batter ${currentInnings.wickets + 1}`,
+    bowler: input.bowler ?? `${teamAbbreviation(currentInnings.bowlingTeam)} bowler ${(Math.floor(currentInnings.legalBalls / 6) % 5) + 1}`
   }], { session });
 
   const updatedInnings = applyBall(currentInnings.toObject(), ball);
@@ -152,7 +152,8 @@ export async function recordBall(matchId, input) {
 
 export async function listBallsAfter(matchId, since) {
   if (matchId === 'demo') return Ball.find({ matchId, seq: { $gt: since } }).sort({ seq: 1 }).lean();
-  const match = await Match.findOne({ matchId, status: 'complete' }).lean();
+  const match = await Match.findOne({ matchId }).lean();
   if (!match) return [];
+  if (match.status !== 'complete') return Ball.find({ matchId, seq: { $gt: since } }).sort({ seq: 1 }).lean();
   return Ball.find({ matchId: 'demo', seq: { $gt: since, $gte: match.startSeq, $lte: match.endSeq } }).sort({ seq: 1 }).lean();
 }

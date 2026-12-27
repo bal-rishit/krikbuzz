@@ -1,10 +1,31 @@
 import { Router } from 'express';
-import { listMatches, listBallsAfter, serializeBall } from '../services/match-service.js';
+import { listMatches, listBallsAfter, serializeBall, recordBall } from '../services/match-service.js';
 import { createPrediction, leaderboardForMatch } from '../services/prediction-service.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listChat, postChat } from '../services/chat-service.js';
+import { answerMatchQuestion } from '../services/ask-service.js';
+import { nextSimulatedDelivery } from '../services/simulator.js';
 
 export const matchesRouter = Router();
+
+matchesRouter.post('/:id/ask', async (request, response, next) => {
+  const { question } = request.body ?? {};
+  if (typeof question !== 'string' || !question.trim() || question.length > 500) return response.status(400).json({ error: 'Provide a question of 1–500 characters' });
+  try { return response.json({ answer: await answerMatchQuestion(request.params.id, question) }); }
+  catch (error) { if (error.message === 'MATCH_NOT_FOUND') return response.status(404).json({ error: 'Match not found' }); return next(error); }
+});
+
+matchesRouter.post('/:id/simulate', requireAuth, requireRole('admin'), async (request, response, next) => {
+  try {
+    const ball = await recordBall(request.params.id, nextSimulatedDelivery());
+    request.app.locals.publishBall?.(ball);
+    return response.status(201).json({ ball: serializeBall(ball) });
+  } catch (error) {
+    if (error.message === 'MATCH_NOT_FOUND') return response.status(404).json({ error: 'Match not found' });
+    if (error.message === 'MATCH_NOT_LIVE') return response.status(409).json({ error: 'Match is not live' });
+    return next(error);
+  }
+});
 
 matchesRouter.get('/:id/chat', async (request, response, next) => {
   try { return response.json({ messages: await listChat(request.params.id) }); }

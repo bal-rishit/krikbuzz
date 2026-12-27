@@ -1,4 +1,5 @@
 import { verifyAccessToken } from '../utils/auth.js';
+import { User } from '../models/user.js';
 
 export function requireAuth(request, response, next) {
   const header = request.get('authorization');
@@ -17,11 +18,11 @@ export function requireAuth(request, response, next) {
 }
 
 export function requireRole(role) {
-  return (request, response, next) => {
-    if (request.auth?.role !== role) {
-      return response.status(403).json({ error: 'Insufficient permissions' });
-    }
-
-    return next();
+  return async (request, response, next) => {
+    try {
+      const user = await User.findById(request.auth?.sub).select('role').lean();
+      if (!user || user.role !== role) return response.status(403).json({ error: 'Insufficient permissions' });
+      return next();
+    } catch (error) { return next(error); }
   };
 }

@@ -30,6 +30,10 @@ export function sendChat(matchId, text, token) {
   return request(`/api/matches/${matchId}/chat`, { method: 'POST', token, body: JSON.stringify({ text }) });
 }
 
+export function askMatch(matchId, question) {
+  return request(`/api/matches/${matchId}/ask`, { method: 'POST', body: JSON.stringify({ question }) });
+}
+
 export async function getDemoMatch() {
   const matches = await getMatches();
   return matches.find((match) => match.id === 'demo') ?? null;

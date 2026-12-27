@@ -6,7 +6,7 @@ function randomItem(items) {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-function nextSimulatedDelivery() {
+export function nextSimulatedDelivery() {
   const roll = Math.random();
   if (roll < 0.04) return { extras: 1, extraType: 'wide', isLegal: false };
   if (roll < 0.06) return { extras: 1, extraType: 'no-ball', isLegal: false };
