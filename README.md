@@ -15,7 +15,7 @@ A mobile-first cricket match centre built with React, Express, MongoDB, native W
 3. Run `npm run dev:server` and `npm run dev:client` in separate terminals.
 4. Open http://localhost:5173. The API listens on port 4000 by default.
 
-For deployment, set `VITE_API_URL` to the public API origin when building the client. Set `CLIENT_ORIGIN` to the deployed frontend origin and provide the server variables through the hosting platform. The backend must remain running and support WebSocket upgrades. Use only one simulator instance; the current implementation does not coordinate simulators across instances.
+For deployment, set `VITE_API_URL` to the public API origin when building the client. Configure the frontend host to serve `index.html` for client routes such as `/login`, `/signup`, and `/matches`. Set `CLIENT_ORIGIN` to the deployed frontend origin and provide the server variables through the hosting platform. The backend must remain running and support WebSocket upgrades. Use only one simulator instance; the current implementation does not coordinate simulators across instances.
 
 ## Accounts
 

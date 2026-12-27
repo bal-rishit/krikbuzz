@@ -1,109 +1,71 @@
+import { useEffect, useState } from 'react';
 import { useLiveMatch } from './hooks/useLiveMatch.js';
-import { useState } from 'react';
-import Community from './Community.jsx';
+import AuthPage from './pages/AuthPage.jsx';
+import MatchPage from './pages/MatchPage.jsx';
+import MatchesPage from './pages/MatchesPage.jsx';
 import './styles.css';
 
-function BallPill({ ball }) {
-  const label = ball.isWicket ? 'W' : ball.extras ? `${ball.extras}${ball.extraType === 'wide' ? 'wd' : 'nb'}` : ball.batRuns;
-  return <span className={`ball-pill ${ball.isWicket ? 'wicket' : ''}`}>{label}</span>;
-}
-
 export default function App() {
-  const { match, matches, balls, chatEvents, status, error } = useLiveMatch();
-  const [selectedId, setSelectedId] = useState('demo');
-  const [showMatches, setShowMatches] = useState(false);
-  const [selectedInnings, setSelectedInnings] = useState(null);
+  const live = useLiveMatch();
+  const [path, setPath] = useState(window.location.pathname);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [session, setSession] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('krikbuzz-auth')); } catch { return null; }
+  });
 
-//   const { match, balls, status, error } = {
-//   status: 'live',
-//   error: null,
-//   match: {
-//     id: 'demo',
-//     teams: ['Mumbai Meteors', 'Chennai Chargers'],
-//     score: {
-//       runs: 86,
-//       wickets: 3,
-//       overs: '10.4',
-//       runRate: '8.06'
-//     }
-//   },
-//   balls: [
-//     { seq: 1, over: 8, ballInOver: 1, batRuns: 1, extras: 0, isWicket: false },
-//     { seq: 2, over: 8, ballInOver: 2, batRuns: 4, extras: 0, isWicket: false },
-//     { seq: 3, over: 8, ballInOver: 3, batRuns: 0, extras: 0, isWicket: false },
-//     { seq: 4, over: 8, ballInOver: 4, batRuns: 6, extras: 0, isWicket: false },
-//     { seq: 5, over: 8, ballInOver: 5, batRuns: 1, extras: 0, isWicket: false },
-//     { seq: 6, over: 8, ballInOver: 6, batRuns: 0, extras: 0, isWicket: true, wicketType: 'caught' },
-//     { seq: 7, over: 9, ballInOver: 1, batRuns: 2, extras: 0, isWicket: false },
-//     { seq: 8, over: 9, ballInOver: 2, batRuns: 0, extras: 1, extraType: 'wide', isWicket: false },
-//     { seq: 9, over: 9, ballInOver: 3, batRuns: 4, extras: 0, isWicket: false },
-//     { seq: 10, over: 10, ballInOver: 4, batRuns: 1, extras: 0, isWicket: false }
-//   ]
-// };
+  useEffect(() => {
+    const onPopState = () => { setPath(window.location.pathname); setProfileOpen(false); };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onKeyDown = (event) => { if (event.key === 'Escape') setProfileOpen(false); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [profileOpen]);
 
-  const selectedMatch = selectedId === 'demo' ? match : matches.find((item) => item.id === selectedId);
-  const currentInnings = selectedMatch?.currentInnings ?? 1;
-  const displayInnings = selectedInnings && selectedInnings <= currentInnings ? selectedInnings : currentInnings;
-  const cycleBalls = balls.filter((ball) => ball.seq >= (selectedMatch?.startSeq ?? 1) && (selectedMatch?.endSeq == null || ball.seq <= selectedMatch.endSeq));
-  const inningsBalls = cycleBalls.filter((ball) => ball.innings === displayInnings);
-  const legalBalls = inningsBalls.filter((ball) => ball.isLegal).length;
-  const runs = inningsBalls.reduce((sum, ball) => sum + ball.batRuns + ball.extras, 0);
-  const score = selectedId === 'demo' ? {
-    runs, wickets: inningsBalls.filter((ball) => ball.isWicket).length,
-    overs: `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`,
-    runRate: legalBalls ? (runs * 6 / legalBalls).toFixed(2) : '0.00'
-  } : selectedMatch?.innings?.find((item) => item.number === displayInnings)?.score;
-  const recentBalls = inningsBalls.slice(-6);
-  const feed = [...inningsBalls].reverse();
+  function navigate(nextPath) {
+    if (nextPath !== window.location.pathname) window.history.pushState({}, '', nextPath);
+    setPath(nextPath);
+    setProfileOpen(false);
+    window.scrollTo(0, 0);
+  }
 
-  return (
-    <main className="app-shell">
-      <header className="topbar">
-        <p className="brand">krik<span>buzz</span></p>
-        <p className={`connection ${status}`}>{status === 'live' ? '● Live' : status}</p>
-        <button className="control" onClick={() => setShowMatches(!showMatches)} aria-expanded={showMatches}>Matches</button>
-      </header>
+  function signIn(result) {
+    sessionStorage.setItem('krikbuzz-auth', JSON.stringify(result));
+    setSession(result);
+    navigate('/');
+  }
 
-      {showMatches && <nav className="panel" aria-label="Matches">
-        {matches.map((item) => <button className="match-option" key={item.id} onClick={() => { setSelectedId(item.id); setSelectedInnings(null); setShowMatches(false); }}>
-          {item.id === 'demo' ? '● Live' : 'Completed'} · {item.teams.join(' vs ')}{item.result ? ` — ${item.result}` : ''}
-        </button>)}
-      </nav>}
+  function signOut() {
+    sessionStorage.removeItem('krikbuzz-auth');
+    setSession(null);
+    setProfileOpen(false);
+  }
 
-      {error && <p className="error-banner" role="alert">{error}. Retrying…</p>}
-      {!match && !error && <p className="loading">Loading the live match…</p>}
+  const authPage = path === '/login' || path === '/signup';
+  const matchesPage = path === '/matches';
+  const archiveMatch = path.match(/^\/matches\/([^/]+)\/?$/);
+  const selectedId = archiveMatch ? decodeURIComponent(archiveMatch[1]) : 'demo';
+  const knownPage = path === '/' || authPage || matchesPage || archiveMatch;
 
-      {selectedMatch && score && (
-        <>
-          <section className="scorecard" aria-label="Live scorecard">
-            <p className="eyebrow">{selectedId === 'demo' ? 'LIVE' : 'COMPLETED'} · MATCH</p>
-            <h1>{selectedMatch.teams[0]} <span>vs</span> {selectedMatch.teams[1]}</h1>
-            <p>{selectedMatch.innings?.find((item) => item.number === displayInnings)?.battingTeam} · Innings {displayInnings}</p>
-            <p className="score">{score.runs}<small>/{score.wickets}</small></p>
-            <p className="overs">{score.overs} overs · RR {score.runRate}</p>
-            {selectedMatch.result && <p>{selectedMatch.result}</p>}
-            <div className="innings-controls">{selectedMatch.innings?.map((item) => <button className="control" key={item.number} onClick={() => setSelectedInnings(item.number)} aria-pressed={displayInnings === item.number}>Innings {item.number}</button>)}</div>
-            <div className="recent" aria-label="Most recent balls">
-              {recentBalls.map((ball) => <BallPill key={ball.seq} ball={ball} />)}
-            </div>
-          </section>
-
-          <section className="panel">
-            <div className="section-title"><h2>Ball by ball</h2><span>{inningsBalls.length} deliveries</span></div>
-            <ol className="feed" aria-live="polite">
-              {feed.map((ball) => (
-                <li key={ball.seq}>
-                  <strong>{ball.over}.{ball.ballInOver}</strong>
-                  <BallPill ball={ball} />
-                  <span>{ball.commentary || (ball.isWicket ? `Wicket — ${ball.wicketType}` : `${ball.batRuns + ball.extras} run${ball.batRuns + ball.extras === 1 ? '' : 's'}`)}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-          {selectedId === 'demo' && <Community match={match} balls={balls} chatEvents={chatEvents} />}
-        </>
-      )}
-    </main>
-  );
+  return <main className="app-shell">
+    <header className="topbar">
+      <a className="brand" href="/" onClick={(event) => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) { event.preventDefault(); navigate('/'); } }}>krik<span>buzz</span></a>
+      <nav className="header-actions" aria-label="Main navigation">
+        <span className={`connection ${live.status}`}>{live.status === 'live' ? '● Live' : live.status}</span>
+        <button className="control" onClick={() => navigate('/matches')}>Matches</button>
+        {session ? <div className="profile-wrap">
+          <button className="profile-button" aria-label="Account menu" aria-haspopup="true" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)}>{session.user.name.trim().charAt(0).toUpperCase() || '?'}</button>
+          {profileOpen && <div className="profile-menu"><span className="profile-label">Signed in as</span><strong>{session.user.name}</strong><button className="profile-signout" onClick={signOut}>Sign out</button></div>}
+        </div> : <button className="control login-button" onClick={() => navigate('/login')}>Log in</button>}
+      </nav>
+    </header>
+    {authPage ? <AuthPage key={path} mode={path.slice(1)} onSuccess={signIn} navigate={navigate} /> :
+      matchesPage ? <MatchesPage matches={live.matches} status={live.status} error={live.error} navigate={navigate} /> :
+      knownPage ? <MatchPage selectedId={selectedId} {...live} session={session} navigate={navigate} /> :
+      <section className="panel"><h1>Page not found</h1><button className="control" onClick={() => navigate('/')}>Back to live match</button></section>}
+  </main>;
 }

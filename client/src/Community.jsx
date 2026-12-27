@@ -1,12 +1,7 @@
 import { useEffect, useState } from 'react';
-import { askMatch, authenticate, getChat, getLeaderboard, sendChat, submitPrediction } from './api.js';
+import { askMatch, getChat, getLeaderboard, sendChat, submitPrediction } from './api.js';
 
-export default function Community({ match, balls, chatEvents }) {
-  const [session, setSession] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem('krikbuzz-auth')); } catch { return null; }
-  });
-  const [mode, setMode] = useState('login');
-  const [message, setMessage] = useState('');
+export default function Community({ match, balls, chatEvents, session, onLogin }) {
   const [predictionMessage, setPredictionMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
@@ -43,21 +38,6 @@ export default function Community({ match, balls, chatEvents }) {
     return () => { active = false; };
   }, [lastSeq, match?.startSeq]);
 
-  async function handleAuth(event) {
-    event.preventDefault();
-    setBusy(true); setMessage('');
-    const values = new FormData(event.currentTarget);
-    const credentials = { email: values.get('email'), password: values.get('password') };
-    if (mode === 'signup') credentials.name = values.get('name');
-    try {
-      const result = await authenticate(mode, credentials);
-      sessionStorage.setItem('krikbuzz-auth', JSON.stringify(result));
-      setSession(result);
-      setMessage(`Signed in as ${result.user.name}.`);
-    } catch (error) { setMessage(error.message); }
-    finally { setBusy(false); }
-  }
-
   async function handlePrediction(event) {
     event.preventDefault();
     setBusy(true); setPredictionMessage('');
@@ -88,22 +68,9 @@ export default function Community({ match, balls, chatEvents }) {
   }
 
   return <>
-    <section className="panel" aria-labelledby="account-title">
-      <h2 id="account-title">Your account</h2>
-      {session ? <div className="account-row"><span>Signed in as {session.user.name}</span><button className="control" onClick={() => { sessionStorage.removeItem('krikbuzz-auth'); setSession(null); setMessage('Signed out.'); }}>Sign out</button></div> : <>
-        <div className="innings-controls"><button className="control" aria-pressed={mode === 'login'} onClick={() => { setMode('login'); setMessage(''); }}>Log in</button><button className="control" aria-pressed={mode === 'signup'} onClick={() => { setMode('signup'); setMessage(''); }}>Sign up</button></div>
-        <form onSubmit={handleAuth} className="form-stack">
-          {mode === 'signup' && <label>Name<input name="name" required maxLength="80" autoComplete="name" /></label>}
-          <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-          <label>Password<input name="password" type="password" minLength="8" required autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></label>
-          <button className="control" disabled={busy}>{mode === 'signup' ? 'Create account' : 'Log in'}</button>
-        </form>
-      </>}
-      {message && <p role="status">{message}</p>}
-    </section>
     <section className="panel" aria-labelledby="prediction-title">
       <h2 id="prediction-title">Predict the over</h2>
-      {!session ? <p>Log in to make a prediction.</p> : targetOver >= 20 ? <p>No more overs to predict in this innings.</p> : <form className="form-stack" onSubmit={handlePrediction}>
+      {!session ? <p><button className="text-link" onClick={onLogin}>Log in</button> to make a prediction.</p> : targetOver >= 20 ? <p>No more overs to predict in this innings.</p> : <form className="form-stack" onSubmit={handlePrediction}>
         <p>Innings {match.currentInnings} · Over {targetOver + 1}</p>
         <label>Runs in the over<select value={bucket} onChange={(event) => setBucket(event.target.value)}><option value="0-5">0–5</option><option value="6-10">6–10</option><option value="11+">11+</option></select></label>
         <button className="control" disabled={busy}>Submit prediction</button>
@@ -117,7 +84,7 @@ export default function Community({ match, balls, chatEvents }) {
     <section className="panel" aria-labelledby="chat-title">
       <h2 id="chat-title">Fan chat</h2>
       {chat.length ? <ol className="chat-feed" aria-label="Chat messages">{chat.map((entry) => <li key={entry.id}><strong>{entry.name}</strong> {entry.text}</li>)}</ol> : <p>No messages yet. Start the conversation.</p>}
-      {session ? <form className="form-stack" onSubmit={handleChat}><label>Message<input value={chatText} onChange={(event) => setChatText(event.target.value)} maxLength="500" required /></label><button className="control" disabled={sendingChat || !chatText.trim()}>Send</button></form> : <p>Log in to join the chat.</p>}
+      {session ? <form className="form-stack" onSubmit={handleChat}><label>Message<input value={chatText} onChange={(event) => setChatText(event.target.value)} maxLength="500" required /></label><button className="control" disabled={sendingChat || !chatText.trim()}>Send</button></form> : <p><button className="text-link" onClick={onLogin}>Log in</button> to join the chat.</p>}
       {chatError && <p role="alert">{chatError}</p>}
     </section>
     <section className="panel" aria-labelledby="ask-title">
